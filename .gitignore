@@ -4,3 +4,4 @@
 spikes
 *.pyc
 __pycache__
+docs/
