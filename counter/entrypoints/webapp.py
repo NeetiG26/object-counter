@@ -28,6 +28,7 @@ def _read_image_and_threshold():
     request.files['file'].save(image)
     return image, threshold
 
+
 if __name__ == '__main__':
     app = create_app()
     app.run('0.0.0.0', debug=True)
