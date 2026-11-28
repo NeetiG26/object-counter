@@ -3,5 +3,4 @@
 .venv
 spikes
 *.pyc
-docs/
-/tmp/*
+__pycache__
