@@ -5,3 +5,5 @@ spikes
 *.pyc
 __pycache__
 docs/
+.DS_Store
+docs/
