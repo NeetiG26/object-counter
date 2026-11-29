@@ -115,11 +115,51 @@ python -m counter.entrypoints.webapp
 
 ## Call the service
 
+Run these commands from the project root, because the image paths are relative.
+
+Both endpoints accept the same `multipart/form-data` fields:
+
+| Field | Required | Description |
+|---|---|---|
+| `file` | Yes | The image to analyse |
+| `threshold` | No (default `0.5`) | Minimum confidence score, from 0 to 1. A prediction is kept when its score is **greater than or equal to** the threshold |
+
+### Count objects: `POST /object-count`
+
+Counts the objects detected in the image by class, adds them to the stored totals, and returns both.
+
 ```bash
  curl -F "threshold=0.9" -F "file=@resources/images/boy.jpg" http://localhost:5000/object-count
  curl -F "threshold=0.9" -F "file=@resources/images/cat.jpg" http://localhost:5000/object-count
  curl -F "threshold=0.9" -F "file=@resources/images/food.jpg" http://localhost:5000/object-count 
 ```
+
+### List predictions: `POST /predictions`
+
+Returns every prediction whose score is over the threshold, with its class, score and bounding box.
+Unlike `/object-count`, this endpoint is read-only: it does **not** update the stored totals.
+
+```bash
+ curl -F "threshold=0.5" -F "file=@resources/images/boy.jpg" http://localhost:5000/predictions
+```
+
+Example response (values are illustrative):
+
+```json
+{
+  "predictions": [
+    {
+      "class_name": "person",
+      "score": 0.97,
+      "box": {"xmin": 0.12, "ymin": 0.05, "xmax": 0.63, "ymax": 0.98}
+    }
+  ]
+}
+```
+
+- Predictions are returned in the order the model produces them (highest score first for the bundled SSD MobileNet v2 model).
+- Box coordinates are normalised to the range 0 to 1, relative to the image width (`x`) and height (`y`). Multiply by the image size to get pixels.
+- The response is wrapped in a `predictions` object so that fields can be added later without breaking clients.
 
 > [!TIP]
 > If you face service connectivity issues on Windows, try replacing "localhost" with "127.0.0.1" globally
