@@ -3,6 +3,6 @@
 .venv
 spikes
 *.pyc
+.DS_Store
 __pycache__
 docs/
-.DS_Store
