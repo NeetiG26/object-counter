@@ -40,3 +40,34 @@ def test_object_detection(client, image_path):
     # and status code is correct(Integration test)
     assert response.status_code == 200
     assert json.loads(response.data) != None
+
+
+def _post(client, path, image_path, threshold):
+    with open(image_path, 'rb') as f:
+        data = {'threshold': str(threshold), 'file': (io.BytesIO(f.read()), 'test.jpg')}
+    return client.post(path, data=data, content_type='multipart/form-data')
+
+
+def test_predictions_returns_predictions_over_threshold(client, image_path):
+    response = _post(client, '/predictions', image_path, 0.9)
+
+    assert response.status_code == 200
+    assert response.get_json() == {'predictions': [{
+        'class_name': 'cat',
+        'score': 0.999190748,
+        'box': {'xmin': 0.367288858, 'ymin': 0.278333426,
+                'xmax': 0.735821366, 'ymax': 0.6988855},
+    }]}
+
+
+def test_predictions_returns_empty_list_below_threshold(client, image_path):
+    response = _post(client, '/predictions', image_path, 1.0)
+
+    assert response.get_json() == {'predictions': []}
+
+
+def test_predictions_does_not_update_counts(client, image_path):
+    _post(client, '/predictions', image_path, 0.5)
+    response = _post(client, '/object-count', image_path, 0.5)
+
+    assert response.get_json()['total_objects'] == [{'object_class': 'cat', 'count': 1}]
