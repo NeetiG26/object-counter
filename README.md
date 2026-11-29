@@ -69,11 +69,47 @@ docker run --rm -d `
     tensorflow/serving
 ```
 
-## Running MongoDB
+## Running the count database
+
+The object counts can be stored in **MongoDB** (default) or **PostgreSQL**. You only need the one you plan to use.
+
+### MongoDB
 
 ```bash
 docker run --rm --name test-mongo -p 27017:27017 -d mongo:latest
 ```
+
+### PostgreSQL
+
+Run from the project root. The `db/init.sql` script is mounted into the container and creates the
+`object_counts` table automatically the first time the database starts.
+
+```bash
+docker run --rm -d --name test-postgres -p 5432:5432 \
+    -e POSTGRES_USER=counter \
+    -e POSTGRES_PASSWORD=counter \
+    -e POSTGRES_DB=counter \
+    -v "$(pwd)/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
+    postgres:16
+```
+
+To (re)create the table manually, for example against a database that already existed:
+
+```bash
+docker exec -i test-postgres psql -U counter -d counter < db/init.sql
+```
+
+The script uses `CREATE TABLE IF NOT EXISTS`, so running it again is safe.
+
+To look at the data:
+
+```bash
+docker exec -it test-postgres psql -U counter -d counter -c "SELECT * FROM object_counts;"
+```
+
+> [!NOTE]
+> These credentials are for local development only. In other environments, provide them through
+> the `POSTGRES_*` environment variables (or a secrets manager), never in code.
 
 ## Setup virtualenv (Python >= 3.10)
 
@@ -112,6 +148,19 @@ Powershell:
 $env:ENV = "prod"
 python -m counter.entrypoints.webapp
 ```
+
+To store the counts in PostgreSQL instead of MongoDB, set `COUNT_REPO`:
+
+```bash
+ENV=prod COUNT_REPO=postgres python -m counter.entrypoints.webapp
+```
+
+| Variable | Default | Used when |
+|---|---|---|
+| `COUNT_REPO` | `mongo` | `ENV=prod`. Either `mongo` or `postgres` |
+| `MONGO_HOST`, `MONGO_PORT`, `MONGO_DB` | `localhost`, `27017`, `prod_counter` | `COUNT_REPO=mongo` |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | `localhost`, `5432`, `counter` | `COUNT_REPO=postgres` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | `counter`, `counter` | `COUNT_REPO=postgres` |
 
 ## Call the service
 
