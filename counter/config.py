@@ -2,15 +2,16 @@
 
 ENV=dev (default) uses fakes and needs no external services.
 ENV=prod uses TensorFlow Serving and the database chosen with COUNT_REPO.
+In prod, DETECTOR picks the model: tfs (default) or torch.
 """
 import os
 
 from psycopg.conninfo import make_conninfo
 
 from counter.adapters.count_repo import CountMongoDBRepo, CountInMemoryRepo, CountPostgresRepo
-from counter.adapters.object_detector import TFSObjectDetector, FakeObjectDetector
+from counter.adapters.object_detector import TFSObjectDetector, FakeObjectDetector, TorchObjectDetector
 from counter.domain.actions import CountDetectedObjects, ListValidPredictions
-from counter.domain.ports import ObjectCountRepo
+from counter.domain.ports import ObjectCountRepo, ObjectDetector
 
 
 def dev_count_action() -> CountDetectedObjects:
@@ -18,11 +19,24 @@ def dev_count_action() -> CountDetectedObjects:
 
 
 def prod_count_action() -> CountDetectedObjects:
+    return CountDetectedObjects(_prod_object_detector(), _prod_count_repo())
+
+
+def _prod_object_detector() -> ObjectDetector:
+    # DETECTOR picks the model: tfs (TensorFlow Serving, default) or torch (in-process PyTorch).
+    detector = os.environ.get('DETECTOR', 'tfs')
+    if detector == 'tfs':
+        return _tfs_object_detector()
+    if detector == 'torch':
+        return TorchObjectDetector()
+    raise ValueError(f"Unknown DETECTOR '{detector}'. Expected 'tfs' or 'torch'.")
+
+
+def _tfs_object_detector() -> TFSObjectDetector:
     tfs_host = os.environ.get('TFS_HOST', 'localhost')
     tfs_port = os.environ.get('TFS_PORT', 8501)
     model_name = os.environ.get('MODEL_NAME', 'ssd_mobilenet_v2')
-    return CountDetectedObjects(TFSObjectDetector(tfs_host, tfs_port, model_name),
-                                _prod_count_repo())
+    return TFSObjectDetector(tfs_host, tfs_port, model_name)
 
 
 def _prod_count_repo() -> ObjectCountRepo:
@@ -65,10 +79,7 @@ def dev_predictions_action() -> ListValidPredictions:
 
 
 def prod_predictions_action() -> ListValidPredictions:
-    tfs_host = os.environ.get('TFS_HOST', 'localhost')
-    tfs_port = os.environ.get('TFS_PORT', 8501)
-    model_name = os.environ.get('MODEL_NAME', 'ssd_mobilenet_v2')
-    return ListValidPredictions(TFSObjectDetector(tfs_host, tfs_port, model_name))
+    return ListValidPredictions(_prod_object_detector())
 
 
 def get_predictions_action() -> ListValidPredictions:

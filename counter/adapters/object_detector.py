@@ -3,7 +3,9 @@ from typing import List, BinaryIO
 
 import numpy as np
 import requests
+import torch
 from PIL import Image
+from torchvision.models.detection import ssdlite320_mobilenet_v3_large, SSDLite320_MobileNet_V3_Large_Weights
 
 from counter.domain.models import Prediction, Box
 from counter.domain.ports import ObjectDetector
@@ -63,3 +65,36 @@ class TFSObjectDetector(ObjectDetector):
             predictions.append(Prediction(class_name=class_name, score=detection_score, box=box))
         print(predictions)
         return predictions
+
+
+class TorchObjectDetector(ObjectDetector):
+    """Detects objects by running a PyTorch (torchvision) model in-process.
+
+    Uses SSDLite320 MobileNetV3, pretrained on COCO. torchvision downloads the weights
+    on first use (about 14 MB) and caches them, by default in ~/.cache/torch.
+    """
+
+    WEIGHTS = SSDLite320_MobileNet_V3_Large_Weights.COCO_V1
+
+    def __init__(self):
+        # Loaded once at startup and reused for every request.
+        self.model = ssdlite320_mobilenet_v3_large(weights=self.WEIGHTS)
+        self.model.eval()  # inference mode: turns off training-only behaviour
+        self.preprocess = self.WEIGHTS.transforms()  # PIL image -> float tensor scaled to 0-1
+        self.class_names = self.WEIGHTS.meta['categories']  # model class ID -> class name
+
+    def predict(self, image: BinaryIO) -> List[Prediction]:
+        pil_image = Image.open(image).convert('RGB')
+        image_width, image_height = pil_image.size
+        with torch.inference_mode():  # no gradient tracking: faster and uses less memory
+            output = self.model([self.preprocess(pil_image)])[0]  # one image in, one result out
+        return [self.__to_prediction(box, score, label, image_width, image_height)
+                for box, score, label in zip(output['boxes'], output['scores'], output['labels'])]
+
+    def __to_prediction(self, box, score, label, image_width, image_height) -> Prediction:
+        # torchvision returns [xmin, ymin, xmax, ymax] in pixels; our Box is normalised to 0-1.
+        xmin, ymin, xmax, ymax = box.tolist()
+        return Prediction(class_name=self.class_names[int(label)],
+                          score=float(score),
+                          box=Box(xmin=xmin / image_width, ymin=ymin / image_height,
+                                  xmax=xmax / image_width, ymax=ymax / image_height))
