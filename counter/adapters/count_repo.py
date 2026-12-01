@@ -9,9 +9,10 @@ from counter.domain.ports import ObjectCountRepo
 
 
 class CountInMemoryRepo(ObjectCountRepo):
+    """Keeps the totals in a dict. Used in dev mode and tests; lost when the app stops."""
 
     def __init__(self):
-        self.store = dict()
+        self.store = dict()  # class name -> ObjectCount
 
     def read_values(self, object_classes: List[str] = None) -> List[ObjectCount]:
         if object_classes is None:
@@ -30,6 +31,7 @@ class CountInMemoryRepo(ObjectCountRepo):
 
 
 class CountMongoDBRepo(ObjectCountRepo):
+    """Stores the totals in MongoDB, one document per class."""
 
     def __init__(self, host, port, database):
         self.__host = host
@@ -54,6 +56,7 @@ class CountMongoDBRepo(ObjectCountRepo):
     def update_values(self, new_values: List[ObjectCount]):
         counter_col = self.__get_counter_col()
         for value in new_values:
+            # $inc adds to the count atomically; upsert creates the document if it is missing.
             counter_col.update_one({'object_class': value.object_class}, {'$inc': {'count': value.count}}, upsert=True)
 
 
@@ -110,4 +113,5 @@ class CountPostgresRepo(ObjectCountRepo):
                 cursor.executemany(UPSERT_COUNT_SQL, rows)
 
     def close(self):
+        """Close all pooled connections."""
         self.__pool.close()

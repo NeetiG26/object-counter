@@ -1,3 +1,8 @@
+"""Builds the use cases with the right adapters for the environment.
+
+ENV=dev (default) uses fakes and needs no external services.
+ENV=prod uses TensorFlow Serving and the database chosen with COUNT_REPO.
+"""
 import os
 
 from psycopg.conninfo import make_conninfo
@@ -21,6 +26,7 @@ def prod_count_action() -> CountDetectedObjects:
 
 
 def _prod_count_repo() -> ObjectCountRepo:
+    # COUNT_REPO picks where the counts are stored: mongo (default) or postgres.
     count_repo = os.environ.get('COUNT_REPO', 'mongo')
     if count_repo == 'mongo':
         return _mongo_count_repo()
@@ -49,6 +55,7 @@ def _postgres_count_repo() -> CountPostgresRepo:
 
 def get_count_action() -> CountDetectedObjects:
     env = os.environ.get('ENV', 'dev')
+    # Calls dev_count_action or prod_count_action, based on ENV.
     count_action_fn = f"{env}_count_action"
     return globals()[count_action_fn]()
 
@@ -66,5 +73,6 @@ def prod_predictions_action() -> ListValidPredictions:
 
 def get_predictions_action() -> ListValidPredictions:
     env = os.environ.get('ENV', 'dev')
+    # Calls dev_predictions_action or prod_predictions_action, based on ENV.
     predictions_action_fn = f"{env}_predictions_action"
     return globals()[predictions_action_fn]()

@@ -7,6 +7,8 @@ from pathlib import Path
 from counter.entrypoints.webapp import create_app
 
 
+# These tests run in dev mode: FakeObjectDetector (one cat, score 0.999) and CountInMemoryRepo.
+
 @pytest.fixture
 def client():
     app = create_app()
@@ -43,6 +45,7 @@ def test_object_detection(client, image_path):
 
 
 def _post(client, path, image_path, threshold):
+    """Send the image and threshold to an endpoint as multipart form data."""
     with open(image_path, 'rb') as f:
         data = {'threshold': str(threshold), 'file': (io.BytesIO(f.read()), 'test.jpg')}
     return client.post(path, data=data, content_type='multipart/form-data')
@@ -67,6 +70,7 @@ def test_predictions_returns_empty_list_below_threshold(client, image_path):
 
 
 def test_predictions_does_not_update_counts(client, image_path):
+    # Only the /object-count call should be counted.
     _post(client, '/predictions', image_path, 0.5)
     response = _post(client, '/object-count', image_path, 0.5)
 

@@ -10,6 +10,8 @@ from counter.domain.ports import ObjectDetector
 
 
 class FakeObjectDetector(ObjectDetector):
+    """Always detects one cat. Used in dev mode and tests, so no model server is needed."""
+
     def predict(self, image: BinaryIO) -> List[Prediction]:
         return [Prediction(class_name='cat',
                            score=0.999190748,
@@ -20,9 +22,11 @@ class FakeObjectDetector(ObjectDetector):
 
 
 class TFSObjectDetector(ObjectDetector):
+    """Detects objects by calling a model served by TensorFlow Serving's REST API."""
+
     def __init__(self, host, port, model):
         self.url = f"http://{host}:{port}/v1/models/{model}:predict"
-        self.classes_dict = self.__build_classes_dict()
+        self.classes_dict = self.__build_classes_dict()  # model class ID -> class name
 
     def predict(self, image: BinaryIO) -> List[Prediction]:
         np_image = self.__to_np_array(image)
@@ -40,6 +44,7 @@ class TFSObjectDetector(ObjectDetector):
 
     @staticmethod
     def __to_np_array(image: BinaryIO):
+        # Image -> (height, width, 3) uint8 array, the input format the model expects.
         image_ = Image.open(image)
         (im_width, im_height) = image_.size
         return np.array(image_.getdata()).reshape((im_height, im_width, 3)).astype(np.uint8)
@@ -50,6 +55,7 @@ class TFSObjectDetector(ObjectDetector):
         predictions = []
         for i in range(0, num_detections):
             detection_box = raw_predictions['detection_boxes'][i]
+            # TF Serving returns [ymin, xmin, ymax, xmax]; reorder into our Box.
             box = Box(xmin=detection_box[1], ymin=detection_box[0], xmax=detection_box[3], ymax=detection_box[2])
             detection_score = raw_predictions['detection_scores'][i]
             detection_class = raw_predictions['detection_classes'][i]

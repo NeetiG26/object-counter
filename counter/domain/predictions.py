@@ -5,10 +5,12 @@ from counter.domain.models import Prediction, ObjectCount
 
 
 def over_threshold(predictions: List[Prediction], threshold: float):
+    """Keep predictions whose score is greater than or equal to the threshold."""
     return filter(lambda prediction: prediction.score >= threshold, predictions)
 
 
 def count(predictions: List[Prediction]) -> List[ObjectCount]:
+    """Count predictions per class."""
     object_classes = map(lambda prediction: prediction.class_name, predictions)
     object_classes_counter = reduce(__count_object_classes, object_classes, {})
     return [ObjectCount(object_class, occurrences) for object_class, occurrences in object_classes_counter.items()]
