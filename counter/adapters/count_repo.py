@@ -1,5 +1,7 @@
-from typing import List
+import atexit
+from typing import List, Optional
 
+from psycopg_pool import ConnectionPool
 from pymongo import MongoClient
 
 from counter.domain.models import ObjectCount
@@ -54,3 +56,58 @@ class CountMongoDBRepo(ObjectCountRepo):
         for value in new_values:
             counter_col.update_one({'object_class': value.object_class}, {'$inc': {'count': value.count}}, upsert=True)
 
+
+# Insert a new class, or add to its existing count, in one atomic statement.
+# EXCLUDED refers to the row we tried to insert.
+UPSERT_COUNT_SQL = """
+    INSERT INTO object_counts (object_class, count)
+    VALUES (%s, %s)
+    ON CONFLICT (object_class)
+    DO UPDATE SET count = object_counts.count + EXCLUDED.count
+"""
+
+SELECT_COUNTS_SQL = "SELECT object_class, count FROM object_counts"
+
+
+class CountPostgresRepo(ObjectCountRepo):
+    """Stores the running total of detected objects per class in PostgreSQL.
+
+    Expects the `object_counts` table from `db/init.sql`.
+    """
+
+    def __init__(self, conninfo: str, min_pool_size: int = 1, max_pool_size: int = 5):
+        # Created once and reused: opening a database connection is expensive,
+        # and the pool caps how many connections this process can open.
+        self.__pool = ConnectionPool(conninfo, min_size=min_pool_size, max_size=max_pool_size, open=True)
+        # Close the pool cleanly when the process exits, instead of leaving it to the
+        # garbage collector during interpreter shutdown (which fails to stop its threads).
+        atexit.register(self.close)
+
+    def read_values(self, object_classes: Optional[List[str]] = None) -> List[ObjectCount]:
+        query = SELECT_COUNTS_SQL
+        params = ()
+        if object_classes:
+            query += " WHERE object_class = ANY(%s)"
+            params = (object_classes,)
+        query += " ORDER BY object_class"
+
+        with self.__pool.connection() as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [ObjectCount(object_class, count) for object_class, count in rows]
+
+    def update_values(self, new_values: List[ObjectCount]):
+        # Sorting gives every transaction the same row-locking order,
+        # which prevents deadlocks between concurrent requests.
+        rows = [(value.object_class, value.count)
+                for value in sorted(new_values, key=lambda value: value.object_class)]
+        if not rows:
+            return
+
+        # One transaction per call: committed when the block exits normally,
+        # rolled back if any statement fails.
+        with self.__pool.connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.executemany(UPSERT_COUNT_SQL, rows)
+
+    def close(self):
+        self.__pool.close()
