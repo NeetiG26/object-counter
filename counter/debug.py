@@ -4,6 +4,7 @@ from PIL import ImageDraw, ImageFont
 
 
 def draw(predictions, image, image_name):
+    """Draw each prediction's box and label on the image and save it to tmp/debug."""
     draw_image = ImageDraw.Draw(image, "RGBA")
 
     image_width, image_height = image.size
@@ -12,6 +13,7 @@ def draw(predictions, image, image_name):
     i = 0
     for prediction in predictions:
         box = prediction.box
+        # Boxes are normalised (0-1), so scale them to pixels.
         draw_image.rectangle(
             [(box.xmin * image_width, box.ymin * image_height),
              (box.xmax * image_width, box.ymax * image_height)],

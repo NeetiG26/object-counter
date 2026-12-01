@@ -7,6 +7,9 @@ from counter.domain.models import ObjectCount
 from tests.domain.helpers import generate_prediction
 
 
+# The detector and repo are mocks, so these tests check only the use case logic.
+# Passing None as the image skips debug-image saving.
+
 class TestListValidPredictions:
     @pytest.fixture
     def object_detector(self) -> Mock:
@@ -17,6 +20,7 @@ class TestListValidPredictions:
         return object_detector
 
     def test_returns_only_predictions_over_threshold(self, object_detector):
+        # The 0.5 dog is kept: the threshold is inclusive.
         predictions = ListValidPredictions(object_detector).execute(None, 0.5)
         assert predictions == [generate_prediction('cat', 0.9),
                                generate_prediction('dog', 0.5)]

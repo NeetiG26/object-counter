@@ -5,15 +5,18 @@ from flask import Flask, request, jsonify
 from counter import config
 
 def create_app():
+    """Create the Flask app. The use cases are built once, at startup."""
     app = Flask(__name__)
     count_action = config.get_count_action()
     predictions_action = config.get_predictions_action()
 
+    # Counts objects per class and adds them to the stored totals.
     @app.route('/object-count', methods=['POST'])
     def object_detection():
         image, threshold = _read_image_and_threshold()
         return jsonify(count_action.execute(image, threshold))
 
+    # Returns the predictions over the threshold. Does not change the stored totals.
     @app.route('/predictions', methods=['POST'])
     def predictions():
         image, threshold = _read_image_and_threshold()
@@ -23,6 +26,7 @@ def create_app():
 
 
 def _read_image_and_threshold():
+    """Read the uploaded image and threshold (default 0.5) from the form data."""
     threshold = float(request.form.get('threshold', 0.5))
     image = BytesIO()
     request.files['file'].save(image)

@@ -7,7 +7,11 @@ from counter.domain.ports import ObjectDetector, ObjectCountRepo
 from counter.domain.predictions import over_threshold, count
 
 
+# Use cases: what the application does, independent of HTTP, models and databases.
+
 class ListValidPredictions:
+    """Detects objects in an image and returns those over the threshold. Read-only."""
+
     def __init__(self, object_detector: ObjectDetector):
         self.__object_detector = object_detector
 
@@ -21,14 +25,18 @@ class ListValidPredictions:
 
     @staticmethod
     def __debug_image(image, predictions, image_name):
+        # Saves the image with boxes drawn to tmp/debug. Runs unless Python is started with -O.
         if __debug__ and image is not None:
             image = Image.open(image)
             draw(predictions, image, image_name)
 
 
 class CountDetectedObjects:
+    """Counts the valid predictions per class and adds them to the stored totals."""
+
     def __init__(self, object_detector: ObjectDetector, object_count_repo: ObjectCountRepo):
-        self.__list_predictions = ListValidPredictions(object_detector)  # composition
+        # Reuses ListValidPredictions so both endpoints detect and filter the same way.
+        self.__list_predictions = ListValidPredictions(object_detector)
         self.__object_count_repo = object_count_repo
 
     def execute(self, image, threshold) -> CountResponse:
