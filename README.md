@@ -111,7 +111,9 @@ docker exec -it test-postgres psql -U counter -d counter -c "SELECT * FROM objec
 > These credentials are for local development only. In other environments, provide them through
 > the `POSTGRES_*` environment variables (or a secrets manager), never in code.
 
-## Setup virtualenv (Python >= 3.10)
+## Setup virtualenv (Python >= 3.11)
+
+PyTorch requires Python 3.11 or later.
 
 Unix:
 ```bash
@@ -128,6 +130,14 @@ python3 -m venv .venv
 pip install -r requirements.txt
 $Env:PYTHONPATH = "."
 ```
+
+> [!TIP]
+> On Linux, `pip install torch` also downloads several GB of NVIDIA CUDA libraries. On a machine
+> without an NVIDIA GPU, install the much smaller CPU-only build first:
+> ```bash
+> pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
+> pip install -r requirements.txt
+> ```
 
 
 ## Run the application
@@ -157,10 +167,34 @@ ENV=prod COUNT_REPO=postgres python -m counter.entrypoints.webapp
 
 | Variable | Default | Used when |
 |---|---|---|
+| `DETECTOR` | `tfs` | `ENV=prod`. Either `tfs` (TensorFlow Serving) or `torch` (PyTorch) |
+| `TFS_HOST`, `TFS_PORT`, `MODEL_NAME` | `localhost`, `8501`, `ssd_mobilenet_v2` | `DETECTOR=tfs` |
 | `COUNT_REPO` | `mongo` | `ENV=prod`. Either `mongo` or `postgres` |
 | `MONGO_HOST`, `MONGO_PORT`, `MONGO_DB` | `localhost`, `27017`, `prod_counter` | `COUNT_REPO=mongo` |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | `localhost`, `5432`, `counter` | `COUNT_REPO=postgres` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD` | `counter`, `counter` | `COUNT_REPO=postgres` |
+
+#### Using a PyTorch model instead of TensorFlow Serving
+
+`DETECTOR=torch` runs a PyTorch object detection model (SSDLite320 MobileNetV3 from torchvision,
+trained on COCO) inside the app, so TensorFlow Serving does not need to be running. Only the count
+database does:
+
+Download the pretrained weights (about 14 MB) first. They are saved to `~/.cache/torch/hub/checkpoints/`
+and checked against their published hash:
+
+```bash
+python -c "from torchvision.models.detection import SSDLite320_MobileNet_V3_Large_Weights as W; W.COCO_V1.get_state_dict(progress=True, check_hash=True); print('weights ready')"
+```
+
+Then start the app:
+
+```bash
+ENV=prod DETECTOR=torch COUNT_REPO=postgres python -m counter.entrypoints.webapp
+```
+
+If you skip the download step, the app downloads the weights on its first start instead.
+The real-model test in `tests/adapters/test_object_detector.py` runs once the weights are downloaded and is skipped otherwise.
 
 ## Call the service
 

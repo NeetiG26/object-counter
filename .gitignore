@@ -6,3 +6,4 @@ spikes
 .DS_Store
 __pycache__
 docs/
+tests/adapters/

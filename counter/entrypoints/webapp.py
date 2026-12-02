@@ -7,8 +7,10 @@ from counter import config
 def create_app():
     """Create the Flask app. The use cases are built once, at startup."""
     app = Flask(__name__)
-    count_action = config.get_count_action()
-    predictions_action = config.get_predictions_action()
+    # One detector (and one loaded model) shared by both endpoints.
+    object_detector = config.get_object_detector()
+    count_action = config.get_count_action(object_detector)
+    predictions_action = config.get_predictions_action(object_detector)
 
     # Counts objects per class and adds them to the stored totals.
     @app.route('/object-count', methods=['POST'])
