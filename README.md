@@ -180,11 +180,21 @@ ENV=prod COUNT_REPO=postgres python -m counter.entrypoints.webapp
 trained on COCO) inside the app, so TensorFlow Serving does not need to be running. Only the count
 database does:
 
+Download the pretrained weights (about 14 MB) first. They are saved to `~/.cache/torch/hub/checkpoints/`
+and checked against their published hash:
+
+```bash
+python -c "from torchvision.models.detection import SSDLite320_MobileNet_V3_Large_Weights as W; W.COCO_V1.get_state_dict(progress=True, check_hash=True); print('weights ready')"
+```
+
+Then start the app:
+
 ```bash
 ENV=prod DETECTOR=torch COUNT_REPO=postgres python -m counter.entrypoints.webapp
 ```
 
-The first start downloads the pretrained weights (about 14 MB) to `~/.cache/torch`; later starts reuse them.
+If you skip the download step, the app downloads the weights on its first start instead.
+The real-model test in `tests/adapters/test_object_detector.py` runs once the weights are downloaded and is skipped otherwise.
 
 ## Call the service
 

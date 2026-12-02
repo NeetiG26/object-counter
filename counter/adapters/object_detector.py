@@ -70,7 +70,8 @@ class TFSObjectDetector(ObjectDetector):
 class TorchObjectDetector(ObjectDetector):
     """Detects objects by running a PyTorch (torchvision) model in-process.
 
-    Uses SSDLite320 MobileNetV3, pretrained on COCO. torchvision downloads the weights
+    Uses SSDLite320 MobileNetV3, pretrained on COCO. 
+    If weight not downloaded yet, torchvision downloads the weights
     on first use (about 14 MB) and caches them, by default in ~/.cache/torch.
     """
 
