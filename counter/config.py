@@ -14,15 +14,11 @@ from counter.domain.actions import CountDetectedObjects, ListValidPredictions
 from counter.domain.ports import ObjectCountRepo, ObjectDetector
 
 
-def dev_count_action() -> CountDetectedObjects:
-    return CountDetectedObjects(FakeObjectDetector(), CountInMemoryRepo())
+def dev_object_detector() -> ObjectDetector:
+    return FakeObjectDetector()
 
 
-def prod_count_action() -> CountDetectedObjects:
-    return CountDetectedObjects(_prod_object_detector(), _prod_count_repo())
-
-
-def _prod_object_detector() -> ObjectDetector:
+def prod_object_detector() -> ObjectDetector:
     # DETECTOR picks the model: tfs (TensorFlow Serving, default) or torch (in-process PyTorch).
     detector = os.environ.get('DETECTOR', 'tfs')
     if detector == 'tfs':
@@ -67,23 +63,28 @@ def _postgres_count_repo() -> CountPostgresRepo:
     return CountPostgresRepo(conninfo)
 
 
-def get_count_action() -> CountDetectedObjects:
+def get_object_detector() -> ObjectDetector:
+    env = os.environ.get('ENV', 'dev')
+    # Calls dev_object_detector or prod_object_detector, based on ENV.
+    object_detector_fn = f"{env}_object_detector"
+    return globals()[object_detector_fn]()
+
+
+def dev_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
+    return CountDetectedObjects(object_detector, CountInMemoryRepo())
+
+
+def prod_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
+    return CountDetectedObjects(object_detector, _prod_count_repo())
+
+
+def get_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
     env = os.environ.get('ENV', 'dev')
     # Calls dev_count_action or prod_count_action, based on ENV.
     count_action_fn = f"{env}_count_action"
-    return globals()[count_action_fn]()
+    return globals()[count_action_fn](object_detector)
 
 
-def dev_predictions_action() -> ListValidPredictions:
-    return ListValidPredictions(FakeObjectDetector())
-
-
-def prod_predictions_action() -> ListValidPredictions:
-    return ListValidPredictions(_prod_object_detector())
-
-
-def get_predictions_action() -> ListValidPredictions:
-    env = os.environ.get('ENV', 'dev')
-    # Calls dev_predictions_action or prod_predictions_action, based on ENV.
-    predictions_action_fn = f"{env}_predictions_action"
-    return globals()[predictions_action_fn]()
+def get_predictions_action(object_detector: ObjectDetector) -> ListValidPredictions:
+    # Same in dev and prod: only the detector differs, and it is passed in.
+    return ListValidPredictions(object_detector)
