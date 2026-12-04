@@ -81,7 +81,7 @@ docker run --rm --name test-mongo -p 27017:27017 -d mongo:latest
 
 ### PostgreSQL
 
-Run from the project root. The `db/init.sql` script is mounted into the container and creates the
+Run from the project root. The `resources/db/init.sql` script is mounted into the container and creates the
 `object_counts` table automatically the first time the database starts.
 
 ```bash
@@ -89,14 +89,14 @@ docker run --rm -d --name test-postgres -p 5432:5432 \
     -e POSTGRES_USER=counter \
     -e POSTGRES_PASSWORD=counter \
     -e POSTGRES_DB=counter \
-    -v "$(pwd)/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
+    -v "$(pwd)/resources/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
     postgres:16
 ```
 
 To (re)create the table manually, for example against a database that already existed:
 
 ```bash
-docker exec -i test-postgres psql -U counter -d counter < db/init.sql
+docker exec -i test-postgres psql -U counter -d counter < resources/db/init.sql
 ```
 
 The script uses `CREATE TABLE IF NOT EXISTS`, so running it again is safe.
