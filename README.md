@@ -244,6 +244,22 @@ Example response (values are illustrative):
 - Box coordinates are normalised to the range 0 to 1, relative to the image width (`x`) and height (`y`). Multiply by the image size to get pixels.
 - The response is wrapped in a `predictions` object so that fields can be added later without breaking clients.
 
+### Errors
+
+Invalid input is rejected before any detection runs, with status `400` and a JSON body that names the problem:
+
+```bash
+curl -F "threshold=abc" -F "file=@resources/images/boy.jpg" http://localhost:5000/predictions
+# {"error": "'threshold' must be a number from 0 to 1"}
+```
+
+| Cause | Status | `error` |
+|---|---|---|
+| `file` is missing | `400` | `'file' is required` |
+| `file` is not an image | `400` | `'file' must be an image, for example JPEG or PNG` |
+| `threshold` is not a number, or is outside 0 to 1 | `400` | `'threshold' must be a number from 0 to 1` |
+| Unknown URL, or wrong HTTP method | `404`, `405` | Flask's description of the error |
+
 > [!TIP]
 > If you face service connectivity issues on Windows, try replacing "localhost" with "127.0.0.1" globally
 
