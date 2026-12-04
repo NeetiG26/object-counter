@@ -1,0 +1,55 @@
+# Local services for the object counter: TF Serving, PostgreSQL and MongoDB.
+# Started by `make setup` and stopped by `make down`.
+
+services:
+  tfserving:
+    image: tensorflow/serving:${TFS_VERSION:-2.19.0}
+    # The official image is built for amd64 only. On Apple Silicon, Docker runs it
+    # under emulation; enable Rosetta in Docker Desktop, or it crashes with
+    # "Illegal instruction".
+    platform: linux/amd64
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./tmp/model:/models:ro
+    environment:
+      MODEL_NAME: ${MODEL_NAME:-ssd_mobilenet_v2}
+    # The image's entrypoint forwards these arguments to tensorflow_model_server.
+    # Thread settings must be server flags: the image ignores them as env vars.
+    command:
+      - --tensorflow_intra_op_parallelism=${TFS_INTRA_OP_THREADS:-4}
+      - --tensorflow_inter_op_parallelism=${TFS_INTER_OP_THREADS:-2}
+
+  postgres:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-counter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-counter}
+      POSTGRES_DB: ${POSTGRES_DB:-counter}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Runs once, when the data volume is first created.
+      - ./resources/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
+  mongo-data:
