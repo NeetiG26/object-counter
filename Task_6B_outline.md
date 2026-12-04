@@ -18,7 +18,6 @@ do not change.
 - **Adapter:** `TorchObjectDetector`, running in-process (loaded once at startup).
 - **Use it:** `ENV=prod DETECTOR=torch` (default `tfs` keeps TensorFlow Serving). Weights download
   steps are in the README.
-- **Tests:** fake-model tests (always run) and a real-model test (runs once the weights are downloaded).
 
 ## 2. What the adapter has to translate
 
@@ -80,7 +79,7 @@ ONNX is a common export format for PyTorch, TensorFlow and others, so one adapte
 6. **Versioning:** pinned versions, with `stable` and `canary` labels for safe rollout and rollback.
 7. **Memory:** keep in-process models few; move the rest to Triton.
 
-## 6. Testing
+## 6. Testing approach (proposed)
 
 - **Fake-model tests:** box conversion and JSON-safe numbers; always run.
 - **Real-model tests:** a known object is detected; skipped when the model is missing.

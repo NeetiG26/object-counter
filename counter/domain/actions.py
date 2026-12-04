@@ -1,7 +1,8 @@
+from typing import List
+
 from PIL import Image
 
 from counter.debug import draw
-from typing import List
 from counter.domain.models import CountResponse, Prediction
 from counter.domain.ports import ObjectDetector, ObjectCountRepo
 from counter.domain.predictions import over_threshold, count
