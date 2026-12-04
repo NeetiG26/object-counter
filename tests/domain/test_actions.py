@@ -27,7 +27,6 @@ class TestListValidPredictions:
 
     def test_returns_empty_list_when_nothing_passes(self, object_detector):
         assert ListValidPredictions(object_detector).execute(None, 0.95) == []
-        
 
 
 class TestCountDetectedObjects:
