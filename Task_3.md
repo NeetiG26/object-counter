@@ -4,7 +4,7 @@ Improvements found while setting up, running and reading the project, in priorit
 
 | # | Improvement | Why it matters |
 |---|---|---|
-| 1 | **Input validation and JSON errors** | `threshold=abc` returns a 500, a missing file returns an HTML 400, and a threshold of 5 is accepted |
+| 1 | **Input validation and JSON errors** (implemented) | `threshold=abc` returns a 500, a missing file returns an HTML 400, and a threshold of 5 is accepted |
 | 2 | **One-command setup** (Makefile + docker-compose, pinned images, health checks) | Setup takes about 10 manual steps, and several of them fail on macOS or in paths with spaces |
 | 3 | **API docs** (flask-smorest now, FastAPI later) | There are no Swagger docs and no machine-readable contract |
 | 4 | **Health check and production server** | `/` returns a 404, and the app runs on Flask's debug server |

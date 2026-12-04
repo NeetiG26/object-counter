@@ -1,8 +1,13 @@
 from io import BytesIO
 
 from flask import Flask, request, jsonify
+from PIL import Image
+from werkzeug.exceptions import BadRequest, HTTPException
 
 from counter import config
+
+DEFAULT_THRESHOLD = 0.5
+
 
 def create_app():
     """Create the Flask app. The use cases are built once, at startup."""
@@ -24,15 +29,51 @@ def create_app():
         image, threshold = _read_image_and_threshold()
         return jsonify(predictions=predictions_action.execute(image, threshold))
 
+    # Every HTTP error as JSON instead of an HTML page: our own 400s for invalid input,
+    # and Flask's errors such as 404 (unknown URL) and 405 (wrong method).
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        return jsonify(error=error.description), error.code
+
     return app
 
 
 def _read_image_and_threshold():
-    """Read the uploaded image and threshold (default 0.5) from the form data."""
-    threshold = float(request.form.get('threshold', 0.5))
+    """Read and validate the threshold and uploaded image from the form data.
+
+    Validation happens here, before any use case runs, so invalid input never
+    reaches the model or changes the stored totals.
+    """
+    return _read_image(), _read_threshold()
+
+
+def _read_threshold() -> float:
+    raw_threshold = request.form.get('threshold')
+    if raw_threshold is None:
+        return DEFAULT_THRESHOLD
+    try:
+        threshold = float(raw_threshold)
+    except ValueError:
+        raise BadRequest("'threshold' must be a number from 0 to 1") from None
+    # Also rejects 'nan', because every comparison with nan is False.
+    if not 0 <= threshold <= 1:
+        raise BadRequest("'threshold' must be a number from 0 to 1")
+    return threshold
+
+
+def _read_image() -> BytesIO:
+    uploaded_file = request.files.get('file')
+    # A form field sent with no file selected arrives with an empty file name.
+    if uploaded_file is None or uploaded_file.filename == '':
+        raise BadRequest("'file' is required")
     image = BytesIO()
-    request.files['file'].save(image)
-    return image, threshold
+    uploaded_file.save(image)
+    try:
+        Image.open(image).verify()  # checks the file is a readable image, without decoding it fully
+    except (OSError, SyntaxError):  # Pillow raises these for unknown or corrupt files
+        raise BadRequest("'file' must be an image, for example JPEG or PNG") from None
+    image.seek(0)  # rewind, so the detector reads the image from the start
+    return image
 
 
 if __name__ == '__main__':
