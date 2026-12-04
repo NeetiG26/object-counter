@@ -75,7 +75,7 @@ SELECT_COUNTS_SQL = "SELECT object_class, count FROM object_counts"
 class CountPostgresRepo(ObjectCountRepo):
     """Stores the running total of detected objects per class in PostgreSQL.
 
-    Expects the `object_counts` table from `db/init.sql`.
+    Expects the `object_counts` table from `resources/db/init.sql`.
     """
 
     def __init__(self, conninfo: str, min_pool_size: int = 1, max_pool_size: int = 5):
