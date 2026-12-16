@@ -28,3 +28,7 @@ class ObjectCountRepo(ABC):
         """Add the given counts to the stored totals."""
         raise NotImplementedError
 
+    def health_check(self) -> bool:
+        """Return True if the store is reachable. Stores with nothing to check stay healthy."""
+        return True
+

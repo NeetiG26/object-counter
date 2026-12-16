@@ -137,3 +137,18 @@ def test_wrong_method_returns_json_405(client):
 
     assert response.status_code == 405
     assert 'error' in response.get_json()
+
+def test_counts_returns_totals_after_counting(client, image_path):
+    _post(client, '/object-count', image_path, 0.5)
+    response = client.get('/counts')
+    assert response.status_code == 200
+    assert response.get_json() == {'total_objects': [{'object_class': 'cat', 'count': 1}]}
+
+def test_counts_filters_by_class(client, image_path):
+    _post(client, '/object-count', image_path, 0.5)
+    assert client.get('/counts?classes=dog').get_json() == {'total_objects': []}
+
+def test_health_returns_ok(client):
+    response = client.get('/health')
+    assert response.status_code == 200
+    assert response.get_json() == {'status': 'ok'}

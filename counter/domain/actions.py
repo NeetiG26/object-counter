@@ -3,7 +3,7 @@ from typing import List
 from PIL import Image
 
 from counter.debug import draw
-from counter.domain.models import CountResponse, Prediction
+from counter.domain.models import CountResponse, Prediction, ExistingCountResponse
 from counter.domain.ports import ObjectDetector, ObjectCountRepo
 from counter.domain.predictions import over_threshold, count
 
@@ -47,3 +47,12 @@ class CountDetectedObjects:
         total_objects = self.__object_count_repo.read_values()
         return CountResponse(current_objects=object_counts, total_objects=total_objects)
 
+
+class GetCounts:
+    def __init__(self, object_count_repo: ObjectCountRepo):
+            # Reuses ListValidPredictions so both endpoints detect and filter the same way.
+            self.__object_count_repo = object_count_repo
+
+    def execute(self, object_classes=None) -> ExistingCountResponse:
+            total_objects = self.__object_count_repo.read_values(object_classes)
+            return ExistingCountResponse(total_objects=total_objects)

@@ -10,7 +10,7 @@ from psycopg.conninfo import make_conninfo
 
 from counter.adapters.count_repo import CountMongoDBRepo, CountInMemoryRepo, CountPostgresRepo
 from counter.adapters.object_detector import TFSObjectDetector, FakeObjectDetector, TorchObjectDetector
-from counter.domain.actions import CountDetectedObjects, ListValidPredictions
+from counter.domain.actions import CountDetectedObjects, ListValidPredictions, GetCounts
 from counter.domain.ports import ObjectCountRepo, ObjectDetector
 
 
@@ -69,20 +69,49 @@ def get_object_detector() -> ObjectDetector:
     object_detector_fn = f"{env}_object_detector"
     return globals()[object_detector_fn]()
 
-
-def dev_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
-    return CountDetectedObjects(object_detector, CountInMemoryRepo())
-
-
-def prod_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
-    return CountDetectedObjects(object_detector, _prod_count_repo())
-
-
-def get_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
+def get_count_repo() -> ObjectCountRepo:
     env = os.environ.get('ENV', 'dev')
-    # Calls dev_count_action or prod_count_action, based on ENV.
-    count_action_fn = f"{env}_count_action"
-    return globals()[count_action_fn](object_detector)
+    if env == 'dev':
+        return CountInMemoryRepo()
+    if env == 'prod':
+        return _prod_count_repo()
+    raise ValueError(f"Unknown env '{env}'. Expected 'prod' or 'dev'.")
+    
+
+def get_count_action(object_detector: ObjectDetector, count_repo: ObjectCountRepo) -> CountDetectedObjects:
+    return CountDetectedObjects(object_detector, count_repo)
+
+
+def get_existing_count_action(count_repo: ObjectCountRepo) -> GetCounts:
+    return GetCounts(count_repo)
+
+# def dev_count_action(object_detector: ObjectDetector, count_repo) -> CountDetectedObjects:
+#     return CountDetectedObjects(object_detector, count_repo)
+
+
+# def prod_count_action(object_detector: ObjectDetector, count_repo) -> CountDetectedObjects:
+#     return CountDetectedObjects(object_detector, count_repo)
+
+
+# def dev_existing_count_action(count_repo) -> GetCounts:
+#     return GetCounts(count_repo)
+
+
+# def prod_existing_count_action(count_repo) -> GetCounts:
+#     return GetCounts(count_repo)
+
+
+# def get_count_action(object_detector: ObjectDetector) -> CountDetectedObjects:
+#     env = os.environ.get('ENV', 'dev')
+#     # Calls dev_count_action or prod_count_action, based on ENV.
+#     count_action_fn = f"{env}"
+#     return globals()[count_action_fn](object_detector)
+
+# def get_existing_count_action() -> GetCounts:
+#     env = os.environ.get('ENV', 'dev')
+#     # Calls dev_count_action or prod_count_action, based on ENV.
+#     existin_count_action_fn = f"{env}"
+#     return globals()[existin_count_action_fn]()
 
 
 def get_predictions_action(object_detector: ObjectDetector) -> ListValidPredictions:

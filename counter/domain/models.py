@@ -31,3 +31,8 @@ class CountResponse:
     """Counts found in the current image, plus the running totals across all images."""
     current_objects: List[ObjectCount]
     total_objects: List[ObjectCount]
+
+@dataclass
+class ExistingCountResponse:
+    """Counts found in the current image, plus the running totals across all images."""
+    total_objects: List[ObjectCount]

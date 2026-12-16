@@ -18,7 +18,8 @@ class CountInMemoryRepo(ObjectCountRepo):
         if object_classes is None:
             return list(self.store.values())
 
-        return [self.store.get(object_class) for object_class in object_classes]
+        # return [self.store.get(object_class) for object_class in object_classes]
+        return [self.store[object_class] for object_class in object_classes if object_class in self.store]
 
     def update_values(self, new_values: List[ObjectCount]):
         for new_object_count in new_values:
@@ -58,6 +59,15 @@ class CountMongoDBRepo(ObjectCountRepo):
         for value in new_values:
             # $inc adds to the count atomically; upsert creates the document if it is missing.
             counter_col.update_one({'object_class': value.object_class}, {'$inc': {'count': value.count}}, upsert=True)
+
+    def health_check(self):
+        try:
+            client = MongoClient(self.__host, self.__port, serverSelectionTimeoutMS=2000)
+            client.admin.command("ping")
+            return True
+        except Exception:
+            return False
+
 
 
 # Insert a new class, or add to its existing count, in one atomic statement.
@@ -111,6 +121,14 @@ class CountPostgresRepo(ObjectCountRepo):
         with self.__pool.connection() as connection:
             with connection.cursor() as cursor:
                 cursor.executemany(UPSERT_COUNT_SQL, rows)
+
+    def health_check(self):
+        try:
+            with self.__pool.connection(timeout=2) as connection:
+                connection.execute('SELECT 1')
+            return True
+        except Exception:
+            return False
 
     def close(self):
         """Close all pooled connections."""

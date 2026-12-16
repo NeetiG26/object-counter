@@ -14,8 +14,10 @@ def create_app():
     app = Flask(__name__)
     # One detector (and one loaded model) shared by both endpoints.
     object_detector = config.get_object_detector()
-    count_action = config.get_count_action(object_detector)
+    count_repo = config.get_count_repo()
+    count_action = config.get_count_action(object_detector, count_repo)
     predictions_action = config.get_predictions_action(object_detector)
+    existing_count_action = config.get_existing_count_action(count_repo)
 
     # Counts objects per class and adds them to the stored totals.
     @app.route('/object-count', methods=['POST'])
@@ -28,6 +30,20 @@ def create_app():
     def predictions():
         image, threshold = _read_image_and_threshold()
         return jsonify(predictions=predictions_action.execute(image, threshold))
+
+    # Returns the predictions over the threshold. Does not change the stored totals.
+    @app.route('/counts', methods=['GET'])
+    def get_existing_counts():
+        classes = request.args.get('classes')
+        object_classes = classes.split(',') if classes else None
+        return jsonify(existing_count_action.execute(object_classes))
+
+    @app.route('/health', methods=['GET'])
+    def get_health():
+        if count_repo.health_check():
+            return jsonify({'status': 'ok'})
+        else:
+            return jsonify(status='unavailable', database='down'), 503
 
     # Every HTTP error as JSON instead of an HTML page: our own 400s for invalid input,
     # and Flask's errors such as 404 (unknown URL) and 405 (wrong method).
